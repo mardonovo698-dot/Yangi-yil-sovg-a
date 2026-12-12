@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yangi yil sovg'asi</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; min-height: 100%;
+      background: #0b2239 url("bg.jpg") center / cover no-repeat;
+      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #fff;
+    }
+    .snow-layer {
+      position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 25;
+    }
+    .snowflake {
+      position: absolute; top: -24px; border-radius: 50%;
+      background: radial-gradient(circle, #ffffff 45%, rgba(224,242,254,0.85) 100%);
+      box-shadow: 0 0 8px rgba(255,255,255,0.95), 0 0 14px rgba(186,230,253,0.75);
+      animation: snowFall linear infinite;
+    }
+    @keyframes snowFall {
+      0% { transform: translate3d(0,-20px,0); opacity: 0; }
+      12% { opacity: 1; } 88% { opacity: 0.95; }
+      100% { transform: translate3d(var(--drift,24px),105vh,0); opacity: 0; }
+    }
+    .stage {
+      position: relative; width: 100%; min-height: 100vh;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      padding: 8px 12px 86px; z-index: 10; gap: 6px;
+    }
+    .top-header { width: 100%; max-width: 405px; text-align: center; z-index: 20; }
+    .hud-mini-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; gap: 8px; }
+    .mini-tag {
+      background: rgba(8,25,48,.85); border: 1px solid rgba(186,230,253,.75);
+      border-radius: 10px; padding: 4px 10px; font-size: 11px; font-weight: 800; color: #e0f2fe;
+    }
+    .balance-chip {
+      background: linear-gradient(180deg,#38bdf8,#0284c7); border: 1.5px solid #fff;
+      border-radius: 10px; padding: 4px 12px; font-size: 12.5px; font-weight: 900;
+    }
+    .headline-top { font-size: 19px; font-weight: 800; text-shadow: 0 2px 9px rgba(7,21,38,.95); margin-bottom: 3px; }
+    .headline-bottom {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      font-size: 26px; font-weight: 900; text-shadow: 0 3px 12px rgba(7,21,38,.95);
+    }
+    .bonus-pill {
+      background: linear-gradient(180deg,#3b82f6,#1d4ed8); border: 1.5px solid #93c5fd;
+      border-radius: 11px; padding: 3px 13px; font-size: 24px; font-weight: 900;
+      box-shadow: 0 6px 18px rgba(29,78,216,.75);
+    }
+    .section { display: none; width: 100%; max-width: 405px; }
+    .section.active { display: flex; flex-direction: column; align-items: center; }
+
+    .wheel-area {
+      position: relative; width: 326px; height: 326px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 12; margin-top: 2px;
+    }
+    .wheel-ring {
+      position: relative; width: 306px; height: 306px; border-radius: 50%; padding: 6px;
+      background: linear-gradient(145deg,#fff,#bae6fd,#38bdf8,#e0f2fe);
+      box-shadow: 0 0 28px rgba(125,211,252,.95), 0 12px 26px rgba(0,0,0,.45);
+    }
+    .wheel-spinner {
+      width: 100%; height: 100%; border-radius: 50%; position: relative; overflow: hidden;
+      border: 2px solid #fff;
+      background: conic-gradient(
+        #1b4978 0deg 36deg, #2566a3 36deg 72deg, #153a61 72deg 108deg,
+        #2c73b5 108deg 144deg, #1b4978 144deg 180deg, #2566a3 180deg 216deg,
+        #153a61 216deg 252deg, #2c73b5 252deg 288deg, #1b4978 288deg 324deg, #0284c7 324deg 360deg
+      );
+      transition: transform 4.6s cubic-bezier(0.12, 0.86, 0.16, 1);
+    }
+    .spoke {
+      position: absolute; top: 0; left: 50%; width: 2px; height: 50%;
+      background: rgba(224,242,254,.75); transform-origin: 50% 100%; margin-left: -1px;
+    }
+    .prize-label {
+      position: absolute; transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+      text-align: center; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.95);
+      line-height: 1.05; pointer-events: none; z-index: 5;
+    }
+    .prize-label .amt { display: block; font-size: 10.5px; font-weight: 900; }
+    .prize-label .unit { display: block; font-size: 7.5px; font-weight: 700; color: #e0f2fe; }
+    .hub { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 70px; height: 70px; z-index: 20; display: flex; align-items: center; justify-content: center; }
+    .pointer-arrow { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); border-left: 10px solid transparent; border-right: 10px solid transparent; border-bottom: 17px solid #fff; }
+    .spin-btn {
+      width: 66px; height: 66px; border-radius: 50%; border: 2.5px solid #fff;
+      background: radial-gradient(circle at 30% 24%,#fff 0%,#7dd3fc 26%,#0284c7 68%,#0c4a6e 100%);
+      color: #fff; font-size: 7.6px; font-weight: 900; cursor: pointer;
+    }
+    .spin-btn:disabled { opacity: .65; cursor: not-allowed; }
+    .left-box {
+      position: relative; margin-top: -15px; z-index: 22; min-width: 102px; padding: 5px 15px;
+      border-radius: 12px; background: linear-gradient(180deg,#7dd3fc,#0284c7,#0369a1);
+      border: 2px solid #fff; text-align: center; line-height: 1.08;
+      box-shadow: 0 6px 16px rgba(2,132,199,.75);
+    }
+    .left-box .num { display: block; font-size: 17px; font-weight: 900; }
+    .left-box .txt { display: block; font-size: 10.5px; font-weight: 800; }
+
+    .bottom-panel { width: 100%; display: flex; flex-direction: column; gap: 6px; z-index: 20; margin-top: 6px; }
+    .result-card { background: rgba(10,30,56,.88); border: 1.5px solid rgba(186,230,253,.85); border-radius: 14px; padding: 8px 12px; text-align: center; font-size: 12.5px; font-weight: 700; backdrop-filter: blur(4px); }
+    .action-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .daily-btn {
+      background: linear-gradient(180deg,#38bdf8,#0284c7); border: 1.5px solid #e0f2fe;
+      border-radius: 11px; padding: 8px 10px; color: #fff; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; text-align: center;
+    }
+    .daily-btn.ready { background: linear-gradient(180deg,#22c55e,#15803d); border-color: #bbf7d0; }
+    .daily-btn:disabled {
+      background: rgba(10,30,56,.9); border-color: rgba(186,230,253,.45);
+      color: #bae6fd; cursor: default;
+    }
+    .sound-btn { background: rgba(10,30,56,.88); border: 1.5px solid rgba(186,230,253,.75); border-radius: 11px; padding: 8px 12px; color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }
+
+    .glass-card { width: 100%; background: rgba(10,30,56,.95); border: 1.5px solid rgba(186,230,253,.85); border-radius: 18px; padding: 15px; margin-top: 10px; }
+    .card-title { font-size: 15px; font-weight: 800; color: #7dd3fc; margin-bottom: 8px; }
+    .card-sub { font-size: 12.5px; color: #e0f2fe; line-height: 1.45; margin-bottom: 12px; }
+    .channel-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(186,230,253,.16); }
+    .channel-row:first-of-type { border-top: none; padding-top: 2px; }
+    .mini-btn { background: linear-gradient(180deg,#38bdf8,#0284c7); color: #fff; border: 1px solid #e0f2fe; border-radius: 10px; padding: 8px 12px; font-size: 12px; font-weight: 800; cursor: pointer; }
+    .mini-btn.done { background: linear-gradient(180deg,#22c55e,#15803d); }
+
+    .invite-preview {
+      background: rgba(7,21,38,.92); border: 1.5px solid rgba(125,211,252,.55);
+      border-radius: 14px; padding: 12px; font-size: 12.5px; color: #e0f2fe;
+      line-height: 1.5; white-space: pre-line; margin-bottom: 12px;
+    }
+    .share-btn-main {
+      width: 100%; background: linear-gradient(180deg,#22c55e,#15803d);
+      color: #fff; border: 2px solid #dcfce7; border-radius: 14px; padding: 13px;
+      font-size: 14.5px; font-weight: 900; cursor: pointer; margin-bottom: 8px;
+      box-shadow: 0 6px 18px rgba(21,128,61,.45);
+    }
+    .copy-mini-link {
+      width: 100%; background: rgba(7,21,38,.85); color: #bae6fd;
+      border: 1px dashed rgba(125,211,252,.6); border-radius: 11px; padding: 8px 10px;
+      font-size: 11.5px; cursor: pointer; word-break: break-all;
+    }
+
+    .friend-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 13px; border-top: 1px solid rgba(186,230,253,.14); }
+    .primary-btn { width: 100%; background: linear-gradient(180deg,#38bdf8,#0284c7); color: #fff; border: 2px solid #fff; border-radius: 14px; padding: 12px; font-size: 14.5px; font-weight: 900; cursor: pointer; }
+    .card-types { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .card-type-btn { padding: 11px; border-radius: 12px; border: 2px solid rgba(125,211,252,.35); background: rgba(7,21,38,.85); color: #fff; font-weight: 800; cursor: pointer; }
+    .card-type-btn.selected { border-color: #fff; background: linear-gradient(180deg,#38bdf8,#0284c7); }
+    input { width: 100%; padding: 12px; border-radius: 12px; border: 1.5px solid rgba(125,211,252,.5); background: rgba(7,21,38,.85); color: #fff; font-size: 14px; margin-bottom: 12px; }
+    .msg-box { margin-top: 10px; padding: 10px; border-radius: 12px; font-size: 13px; display: none; text-align: center; }
+    .msg-box.err { display: block; background: rgba(239,68,68,.25); border: 1px solid #f87171; color: #fee2e2; }
+    .msg-box.ok { display: block; background: rgba(34,197,94,.25); border: 1px solid #4ade80; color: #dcfce7; }
+
+    .modal-bg { position: fixed; inset: 0; background: rgba(7,21,38,.84); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100; backdrop-filter: blur(4px); }
+    .modal-bg.open { display: flex; }
+    .modal-card { background: #0f2744; border: 2px solid #bae6fd; border-radius: 20px; padding: 20px; width: 100%; max-width: 345px; text-align: center; box-shadow: 0 14px 34px rgba(0,0,0,.55); }
+    .modal-card h3 { margin: 6px 0 8px; color: #7dd3fc; font-size: 17.5px; line-height: 1.3; }
+    .modal-card p { margin: 0 0 14px; font-size: 13px; color: #e0f2fe; line-height: 1.5; }
+    .modal-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cancel-btn { background: #1e4976; color: #fff; border: 1px solid rgba(186,230,253,.45); border-radius: 12px; padding: 12px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+
+    .ice-dock {
+      position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+      width: calc(100% - 20px); max-width: 405px;
+      background: linear-gradient(180deg,rgba(224,242,254,.94),rgba(125,211,252,.94));
+      border: 2px solid #fff; border-radius: 20px; display: grid; grid-template-columns: repeat(4,1fr);
+      padding: 5px; gap: 4px; z-index: 50;
+    }
+    .dock-item { background: transparent; border: 1.5px solid transparent; border-radius: 15px; color: #0c4a6e; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; font-size: 10.5px; font-weight: 800; cursor: pointer; }
+    .dock-item .ico { font-size: 17px; line-height: 1; }
+    .dock-item.active { background: linear-gradient(180deg,#38bdf8,#0284c7); color: #fff; border-color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="snow-layer" id="snowLayer"></div>
+  <div class="stage">
+    <div class="top-header">
+      <div class="hud-mini-row">
+        <div class="mini-tag">❄️ YANGI YIL SOVG'ASI</div>
+        <div class="balance-chip" id="balancePill">0 so'm</div>
+      </div>
+      <div class="headline-top">G'ildirakni aylantiring</div>
+      <div class="headline-bottom"><span>VA</span><span class="bonus-pill">BONUSLAR</span><span>OLING</span></div>
+    </div>
+
+    <div class="section active" id="sec-wheel">
+      <div class="wheel-area">
+        <div class="wheel-ring">
+          <div class="wheel-spinner" id="wheelSpinner"></div>
+          <div class="hub"><div class="pointer-arrow"></div><button class="spin-btn" id="spinBtn" type="button">AYLANTIRISH</button></div>
+        </div>
+        <div class="left-box"><span class="num" id="spinsNum">0</span><span class="txt">qoldi</span></div>
+      </div>
+      <div class="bottom-panel">
+        <div class="result-card" id="resultCard">🎁 10 ta yutuqli katak! 10 000 dan 100 000 so'mgacha yuting!</div>
+        <div class="action-row">
+          <button class="daily-btn" id="dailyBonusBtn" type="button">⏳ Kunlik +2 aylanish: 24:00:00</button>
+          <button class="sound-btn" id="soundBtn" type="button">🔊 Ovoz</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section" id="sec-tasks">
+      <div class="glass-card">
+        <div class="card-title">📢 Homiy kanallar (1 kanal = +1 aylanish)</div>
+        <div class="card-sub">Har bir kanalga qo'shiling va darhol <strong>+1 aylanish</strong> oling.</div>
+        <div id="channelsList"></div>
+      </div>
+    </div>
+
+    <div class="section" id="sec-friends">
+      <div class="glass-card">
+        <div class="card-title">👥 Do'stlarni taklif qilish</div>
+        <div class="card-sub">Do'stingiz havola orqali botga kirsa — sizga darhol <strong>+1 aylanish</strong> beriladi!</div>
+        <div class="invite-preview" id="invitePreviewBox"></div>
+        <button class="share-btn-main" id="shareChatBtn" type="button">📤 Do'stlarni taklif qilish (Chat tanlash)</button>
+        <button class="copy-mini-link" id="copyRefBtn" type="button"></button>
+      </div>
+      <div class="glass-card">
+        <div class="card-title">Taklif qilingan do'stlar: <span id="friendsCount">0</span> / 5 ta</div>
+        <div id="friendsList"><div style="font-size:13px;color:#bae6fd;">Hali do'stlar taklif qilinmagan.</div></div>
+      </div>
+    </div>
+
+    <div class="section" id="sec-withdraw">
+      <div class="glass-card" id="withdrawLockBox" style="text-align:center;">
+        <div style="font-size:36px;margin-bottom:8px;">📢</div>
+        <div class="card-title" style="color:#fff;font-size:16.5px;">Oldin homiy kanallarga obuna bo'ling</div>
+        <div class="card-sub">Pul yechish formasini ochish uchun homiy kanallarga obuna bo'ling.</div>
+        <button class="primary-btn" id="goTasksBtn" type="button">Kanallarga obuna bo'lish</button>
+      </div>
+      <div class="glass-card" id="withdrawFormBox" style="display:none;">
+        <div class="card-title">💳 Pul yechish</div>
+        <div class="card-sub">Pul yechish uchun <strong>+5 ta do'stingizni taklif qilishingiz shart</strong>. Minimal summa: <strong>150 000 so'm</strong>.</div>
+        <div class="card-types">
+          <button class="card-type-btn selected" id="optUzcard" type="button">UZCARD</button>
+          <button class="card-type-btn" id="optHumo" type="button">HUMO</button>
+        </div>
+        <input type="number" id="cardInput" placeholder="Karta raqami (8600... / 9860...)" />
+        <button class="primary-btn" id="withdrawSubmitBtn" type="button">Pulni yechish</button>
+        <div class="msg-box" id="withdrawMsgBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- +5 TA DO'ST MAJBURIY OYNA -->
+  <div class="modal-bg" id="friendsModalBg">
+    <div class="modal-card">
+      <div style="font-size:36px;">👥</div>
+      <h3>+5 ta do'stingizni taklif qilishingiz shart</h3>
+      <p id="modalFriendsDesc">
+        Homiy kanallarga obuna bo'ldingiz. Endi pul yechish so'rovini yuborish uchun <strong>+5 ta do'stingizni taklif qilishingiz shart</strong>. Hozir: <strong>0 / 5 ta</strong>.
+      </p>
+      <div class="modal-btns">
+        <button class="cancel-btn" id="closeModalBtn" type="button">Yopish</button>
+        <button class="primary-btn" id="modalInviteBtn" style="padding:11px;font-size:13px;" type="button">Do'st taklif qilish</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="ice-dock">
+    <button class="dock-item active" data-tab="wheel" id="dock-wheel" type="button"><span class="ico">🎡</span><span>Baraban</span></button>
+    <button class="dock-item" data-tab="tasks" id="dock-tasks" type="button"><span class="ico">📢</span><span>Vazifalar</span></button>
+    <button class="dock-item" data-tab="friends" id="dock-friends" type="button"><span class="ico">👥</span><span>Do'stlar</span></button>
+    <button class="dock-item" data-tab="withdraw" id="dock-withdraw" type="button"><span class="ico">💳</span><span>Pul yechish</span></button>
+  </nav>
+  <script>
+    const APP_CONFIG = {
+      BOT_USERNAME: "YangiYilga_sovgaBot",
+      BOT_TITLE: "Yangi yil sovg'asi 🎄",
+      ADMIN_ID: "8335656103",
+      WITHDRAW_WEBHOOK_URL: "",
+      SPONSOR_CHANNELS: [
+        {
+          id: 1,
+          name: "1-Homiy kanal (@YANGIYILGASOVGALARUZ)",
+          username: "YANGIYILGASOVGALARUZ",
+          url: "https://t.me/YANGIYILGASOVGALARUZ",
+          rewardSpins: 1
+        },
+        {
+          id: 2,
+          name: "2-Homiy kanal (@SOQQA_TIMEEEEEEE)",
+          username: "SOQQA_TIMEEEEEEE",
+          url: "https://t.me/SOQQA_TIMEEEEEEE",
+          rewardSpins: 1
+        },
+        {
+          id: 3,
+          name: "3-Homiy kanal (@azik_signal)",
+          username: "azik_signal",
+          url: "https://t.me/azik_signal",
+          rewardSpins: 1
+        }
+      ]
+    };
+
+    const tg = window.Telegram?.WebApp;
+    let tgUser = null;
+    let userId = "guest";
+    let isTelegramMiniApp = false;
+
+    if (tg && tg.initData && tg.initData.length > 0) {
+      isTelegramMiniApp = true;
+      try {
+        tg.ready();
+        tg.expand();
+        tgUser = tg.initDataUnsafe?.user || null;
+        if (tgUser && tgUser.id) userId = String(tgUser.id);
+      } catch (e) {}
+    }
+
+    function getReferralLink() {
+      const cleanBot = (APP_CONFIG.BOT_USERNAME || "YangiYilga_sovgaBot").replace(/^@/, "");
+      return `https://t.me/${cleanBot}?start=ref_${userId}`;
+    }
+
+    function buildShareMessage() {
+      const link = getReferralLink();
+      return [
+        `🎄 YANGI YIL SOVG'ASI — OMAD BARABANI! 🎁`,
+        ``,
+        `Do'stim, barabanni aylantir va 10 000 dan 100 000 so'mgacha bo'lgan yangi yil bonuslarini qo'lga kirit! ✨`,
+        ``,
+        `🔥 Har kuni bepul +2 aylanish`,
+        `📢 Kanallarga qo'shilib qo'shimcha aylanishlar`,
+        `💳 UZCARD va HUMO kartalariga yechish imkoniyati`,
+        ``,
+        `👇 Hoziroq kirib omadingni sinab ko'r:`,
+        `${link}`,
+        ``,
+        `🚀 Shoshil, bayram sovg'alari kutmoqda!`
+      ].join("\n");
+    }
+
+    function openChatSharePicker() {
+      const text = buildShareMessage();
+      const link = getReferralLink();
+      const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+
+      if (isTelegramMiniApp && typeof tg.openTelegramLink === "function") {
+        tg.openTelegramLink(shareUrl);
+      } else {
+        window.open(shareUrl, "_blank", "noopener,noreferrer");
+      }
+    }
+
+    document.getElementById("invitePreviewBox").textContent = buildShareMessage();
+    document.getElementById("copyRefBtn").textContent = `📋 Havola: ${getReferralLink()} (nusxalash)`;
+
+    const snowLayer = document.getElementById("snowLayer");
+    for (let i = 0; i < 36; i++) {
+      const f = document.createElement("span");
+      f.className = "snowflake";
+      const sz = 5.5 + Math.random() * 7;
+      f.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.random()*100}%;animation-duration:${5.5+Math.random()*6.5}s;animation-delay:${-(Math.random()*10)}s;--drift:${(Math.random()*54-27).toFixed(1)}px`;
+      snowLayer.appendChild(f);
+    }
+
+    const STORAGE_KEY = `yangi_yil_state_${userId}`;
+    const BONUS_24H_MS = 24 * 60 * 60 * 1000;
+
+    let state = {
+      spins: 0,
+      balance: 0,
+      lastDailyBonusAt: 0,
+      subscribedIds: [],
+      friendsCount: 0,
+      friendsList: []
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      if (saved && typeof saved === "object") {
+        state = { ...state, ...saved };
+      }
+    } catch (e) {}
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    let selectedCard = "Uzcard", currentRotation = 0, isSpinning = false, soundEnabled = true, audioCtx = null;
+
+    const prizes = [
+      { amt: "10 000", unit: "so'm", money: 10000, extraSpin: 0, weight: 32 },
+      { amt: "+1", unit: "aylanish", money: 0, extraSpin: 1, weight: 5 },
+      { amt: "15 000", unit: "so'm", money: 15000, extraSpin: 0, weight: 22 },
+      { amt: "20 000", unit: "so'm", money: 20000, extraSpin: 0, weight: 16 },
+      { amt: "25 000", unit: "so'm", money: 25000, extraSpin: 0, weight: 10 },
+      { amt: "30 000", unit: "so'm", money: 30000, extraSpin: 0, weight: 7 },
+      { amt: "40 000", unit: "so'm", money: 40000, extraSpin: 0, weight: 4.5 },
+      { amt: "50 000", unit: "so'm", money: 50000, extraSpin: 0, weight: 2.3 },
+      { amt: "75 000", unit: "so'm", money: 75000, extraSpin: 0, weight: 0.9 },
+      { amt: "100 000", unit: "so'm", money: 100000, extraSpin: 0, weight: 0.3 }
+    ];
+
+    const wheelSpinner = document.getElementById("wheelSpinner");
+    const sliceAngle = 360 / prizes.length;
+
+    prizes.forEach((p, i) => {
+      const spoke = document.createElement("div");
+      spoke.className = "spoke";
+      spoke.style.transform = `rotate(${i * sliceAngle}deg)`;
+      wheelSpinner.appendChild(spoke);
+
+      const midDeg = i * sliceAngle + sliceAngle / 2;
+      const rad = ((midDeg - 90) * Math.PI) / 180;
+      const rPercent = 36;
+      const xPct = 50 + Math.cos(rad) * rPercent;
+      const yPct = 50 + Math.sin(rad) * rPercent;
+
+      const lbl = document.createElement("div");
+      lbl.className = "prize-label";
+      lbl.style.left = `${xPct}%`;
+      lbl.style.top = `${yPct}%`;
+      lbl.style.setProperty("--rot", `${midDeg}deg`);
+      lbl.innerHTML = `<span class="amt">${p.amt}</span><span class="unit">${p.unit}</span>`;
+      wheelSpinner.appendChild(lbl);
+    });
+
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) { const Ctx = window.AudioContext || window.webkitAudioContext; if (Ctx) audioCtx = new Ctx(); }
+        if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      } catch (e) {}
+      return audioCtx;
+    }
+    function playTickSound() {
+      const ac = ensureAudio(); if (!ac) return;
+      try {
+        const osc = ac.createOscillator(), g = ac.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(760, ac.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(240, ac.currentTime + 0.045);
+        g.gain.setValueAtTime(0.14, ac.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.045);
+        osc.connect(g); g.connect(ac.destination); osc.start(); osc.stop(ac.currentTime + 0.05);
+      } catch (e) {}
+    }
+    function playWinSound() {
+      const ac = ensureAudio(); if (!ac) return;
+      try {
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+          const osc = ac.createOscillator(), g = ac.createGain(), st = ac.currentTime + i * 0.09;
+          osc.type = "sine"; osc.frequency.setValueAtTime(freq, st);
+          g.gain.setValueAtTime(0.001, st); g.gain.linearRampToValueAtTime(0.18, st + 0.02); g.gain.exponentialRampToValueAtTime(0.001, st + 0.35);
+          osc.connect(g); g.connect(ac.destination); osc.start(st); osc.stop(st + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = String(Math.floor(totalSec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, "0");
+      const s = String(totalSec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    function updateDailyBonusUI() {
+      const btn = document.getElementById("dailyBonusBtn");
+      const now = Date.now();
+      const elapsed = now - Number(state.lastDailyBonusAt || 0);
+
+      if (!state.lastDailyBonusAt || elapsed >= BONUS_24H_MS) {
+        btn.disabled = false;
+        btn.classList.add("ready");
+        btn.textContent = "🎁 Bepul +2 aylanish olish!";
+      } else {
+        const leftMs = BONUS_24H_MS - elapsed;
+        btn.disabled = true;
+        btn.classList.remove("ready");
+        btn.textContent = `⏳ +2 aylanish: ${formatDuration(leftMs)}`;
+      }
+    }
+
+    function claimDailyBonus() {
+      const now = Date.now();
+      const elapsed = now - Number(state.lastDailyBonusAt || 0);
+      if (state.lastDailyBonusAt && elapsed < BONUS_24H_MS) return;
+
+      state.spins += 2;
+      state.lastDailyBonusAt = now;
+      saveState();
+      playWinSound();
+      updateUI();
+      document.getElementById("resultCard").innerHTML =
+        `🎁 Kunlik bonus: sizga bepul <strong>+2 aylanish</strong> berildi! Keyingi bonus 24 soatdan so'ng.`;
+    }
+
+    function goToTab(tab) {
+      document.querySelectorAll(".section").forEach((s) => s.classList.remove("active"));
+      document.querySelectorAll(".dock-item").forEach((d) => d.classList.remove("active"));
+      document.getElementById(`sec-${tab}`).classList.add("active");
+      document.getElementById(`dock-${tab}`).classList.add("active");
+      updateUI();
+    }
+
+    function updateUI() {
+      document.getElementById("spinsNum").textContent = state.spins;
+      document.getElementById("balancePill").textContent = `${state.balance.toLocaleString("ru-RU")} so'm`;
+      document.getElementById("spinBtn").disabled = isSpinning || state.spins <= 0;
+      document.getElementById("soundBtn").textContent = soundEnabled ? "🔊 Ovoz" : "🔇 O'chiq";
+      updateDailyBonusUI();
+
+      const chList = document.getElementById("channelsList");
+      chList.innerHTML = "";
+      APP_CONFIG.SPONSOR_CHANNELS.forEach((ch) => {
+        const isSub = state.subscribedIds.includes(ch.id);
+        const reward = Number(ch.rewardSpins || 1);
+        const div = document.createElement("div");
+        div.className = "channel-row";
+        div.innerHTML = `<div><div style="font-size:13px;font-weight:700;">${ch.name}</div><div style="font-size:11px;color:#bae6fd;">Mukofot: +${reward} aylanish</div></div>`;
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `mini-btn ${isSub ? "done" : ""}`;
+        b.textContent = isSub ? "Obuna ✓" : `Obuna (+${reward})`;
+        b.onclick = () => {
+          if (isSub) return;
+          if (isTelegramMiniApp && typeof tg.openTelegramLink === "function") {
+            tg.openTelegramLink(ch.url);
+          } else {
+            window.open(ch.url, "_blank", "noopener,noreferrer");
+          }
+          state.subscribedIds.push(ch.id);
+          state.spins += reward;
+          saveState();
+          playWinSound();
+          updateUI();
+          document.getElementById("resultCard").innerHTML =
+            `📢 <strong>@${ch.username}</strong> kanaliga qo'shilganingiz uchun <strong>+${reward} aylanish</strong> berildi!`;
+        };
+        div.appendChild(b); chList.appendChild(div);
+      });
+
+      document.getElementById("friendsCount").textContent = state.friendsCount;
+      const fList = document.getElementById("friendsList");
+      if (!state.friendsList.length) {
+        fList.innerHTML = `<div style="font-size:13px;color:#bae6fd;">Hali do'stlar taklif qilinmagan.</div>`;
+      } else {
+        fList.innerHTML = state.friendsList.map((n, i) => `<div class="friend-row"><span>${i+1}. ${n}</span><span style="color:#4ade80;font-weight:700;">+1 aylanish</span></div>`).join("");
+      }
+
+      const subDone = APP_CONFIG.SPONSOR_CHANNELS.every((c) => state.subscribedIds.includes(c.id));
+      document.getElementById("withdrawLockBox").style.display = subDone ? "none" : "block";
+      document.getElementById("withdrawFormBox").style.display = subDone ? "block" : "none";
+    }
+
+    function spinWheel() {
+      if (isSpinning || state.spins <= 0) return;
+      ensureAudio();
+      state.spins -= 1;
+      saveState();
+      isSpinning = true;
+      updateUI();
+
+      const card = document.getElementById("resultCard");
+      card.textContent = "❄️ G'ildirak aylanyapti...";
+
+      const total = prizes.reduce((s, x) => s + x.weight, 0);
+      let r = Math.random() * total, idx = 0;
+      for (let i = 0; i < prizes.length; i++) { r -= prizes[i].weight; if (r <= 0) { idx = i; break; } }
+
+      const centerDeg = idx * sliceAngle + sliceAngle / 2;
+      const targetMod = (360 - centerDeg) % 360;
+      const curMod = currentRotation % 360;
+      let delta = targetMod - curMod; if (delta < 0) delta += 360;
+      currentRotation += 6 * 360 + delta;
+      wheelSpinner.style.transform = `rotate(${currentRotation}deg)`;
+
+      const st = performance.now(); let lastSec = -1;
+      function tick(now) {
+        if (now - st >= 4600 || !isSpinning) return;
+        const m = getComputedStyle(wheelSpinner).transform.match(/matrix\(([^)]+)\)/);
+        if (m) {
+          const p = m[1].split(",").map(Number);
+          let deg = Math.atan2(p[1], p[0]) * (180 / Math.PI); if (deg < 0) deg += 360;
+          const sec = Math.floor(deg / sliceAngle);
+          if (sec !== lastSec) { lastSec = sec; playTickSound(); }
+        }
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+
+      setTimeout(() => {
+        const prize = prizes[idx];
+        state.balance += prize.money;
+        state.spins += prize.extraSpin;
+        saveState();
+        playWinSound();
+        card.innerHTML = prize.money > 0
+          ? `🎉 Tabriklaymiz! Siz <strong>${prize.amt} ${prize.unit}</strong> yutdingiz!`
+          : `🔄 Ajoyib! Sizga <strong>+1 aylanish</strong> qo'shildi!`;
+        isSpinning = false;
+        updateUI();
+      }, 4600);
+    }
+
+    setInterval(updateDailyBonusUI, 1000);
+
+    document.querySelectorAll(".dock-item").forEach((btn) => btn.addEventListener("click", () => goToTab(btn.dataset.tab)));
+    document.getElementById("spinBtn").addEventListener("click", spinWheel);
+    document.getElementById("dailyBonusBtn").addEventListener("click", claimDailyBonus);
+    document.getElementById("soundBtn").addEventListener("click", () => { soundEnabled = !soundEnabled; updateUI(); if (soundEnabled) ensureAudio(); });
+    document.getElementById("shareChatBtn").addEventListener("click", openChatSharePicker);
+    document.getElementById("copyRefBtn").addEventListener("click", () => {
+      navigator.clipboard?.writeText(buildShareMessage()).catch(() => {});
+      alert("Taklif matni va havolasi nusxalandi!");
+    });
+    document.getElementById("goTasksBtn").addEventListener("click", () => goToTab("tasks"));
+    document.getElementById("optUzcard").addEventListener("click", () => { selectedCard = "Uzcard"; document.getElementById("optUzcard").classList.add("selected"); document.getElementById("optHumo").classList.remove("selected"); });
+    document.getElementById("optHumo").addEventListener("click", () => { selectedCard = "Humo"; document.getElementById("optHumo").classList.add("selected"); document.getElementById("optUzcard").classList.remove("selected"); });
+    document.getElementById("closeModalBtn").addEventListener("click", () => document.getElementById("friendsModalBg").classList.remove("open"));
+    document.getElementById("modalInviteBtn").addEventListener("click", () => {
+      document.getElementById("friendsModalBg").classList.remove("open");
+      goToTab("friends");
+      openChatSharePicker();
+    });
+
+    document.getElementById("withdrawSubmitBtn").addEventListener("click", async () => {
+      const msg = document.getElementById("withdrawMsgBox");
+      msg.style.display = "none";
+
+      if (state.friendsCount < 5) {
+        document.getElementById("modalFriendsDesc").innerHTML =
+          `Pul yechish so'rovini yuborish uchun <strong>+5 ta do'stingizni taklif qilishingiz shart</strong>. Hozir: <strong>${state.friendsCount} / 5 ta</strong>.`;
+        document.getElementById("friendsModalBg").classList.add("open");
+        return;
+      }
+
+      const card = document.getElementById("cardInput").value.trim();
+      if (state.balance < 150000) {
+        msg.className = "msg-box err";
+        msg.textContent = "Minimal pul yechish summasi — 150 000 so'm!";
+        return;
+      }
+      if (card.length < 16) {
+        msg.className = "msg-box err";
+        msg.textContent = "16 xonali karta raqamini kiriting!";
+        return;
+      }
+
+      const paid = state.balance;
+      const payload = {
+        admin_id: APP_CONFIG.ADMIN_ID,
+        user_id: userId,
+        username: tgUser?.username || "",
+        card_type: selectedCard,
+        card_number: card,
+        amount: paid
+      };
+
+      if (APP_CONFIG.WITHDRAW_WEBHOOK_URL) {
+        try {
+          await fetch(APP_CONFIG.WITHDRAW_WEBHOOK_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+        } catch (e) {}
+      }
+
+      state.balance = 0;
+      saveState();
+      document.getElementById("cardInput").value = "";
+      updateUI();
+      msg.className = "msg-box ok";
+      msg.textContent = `✅ ${paid.toLocaleString("ru-RU")} so'm (${selectedCard}) uchun so'rov qabul qilindi!`;
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>
